@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@edge-payments/domain": "workspace:*",
-    "@edge-payments/ledger": "workspace:*"
+    "@edge-payments/ledger": "workspace:*",
+    "@edge-payments/provider-contracts": "workspace:*"
   }
 }
