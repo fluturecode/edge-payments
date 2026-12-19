@@ -99,6 +99,8 @@ describe('ledger invariants (real Postgres 16)', () => {
     const client = await db.pool.connect();
     try {
       await client.query('begin');
+      // The commit-time check runs under row-level security (ADR-005), so even raw writes must declare their tenant.
+      await client.query(`select set_config('app.tenant_id', $1, true)`, [w.tenantId]);
       const { rows } = await client.query<{ id: string }>(
         `insert into journal_entries (tenant_id, idempotency_key, payload_hash, reference, evidence)
          values ($1, 'raw-unbalanced', 'h', 'raw', 'mock') returning id`,
@@ -124,6 +126,7 @@ describe('ledger invariants (real Postgres 16)', () => {
     const empty = await db.pool.connect();
     try {
       await empty.query('begin');
+      await empty.query(`select set_config('app.tenant_id', $1, true)`, [w.tenantId]);
       await empty.query(
         `insert into journal_entries (tenant_id, idempotency_key, payload_hash, reference, evidence)
          values ($1, 'raw-empty', 'h', 'raw', 'mock')`,

@@ -128,3 +128,45 @@ export function prng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+export type RuntimeRole = 'app_rw' | 'worker' | 'readonly' | 'migrator';
+
+/**
+ * Run `fn` as a database role, optionally acting for a tenant, inside a transaction that is rolled back unless `commit` is set.
+ * `tenantId: null` means no tenant is declared, which must fail closed.
+ */
+export async function asRole<T>(
+  pool: Pool,
+  role: RuntimeRole,
+  tenantId: string | null,
+  fn: (tx: import('../src/index.ts').Tx) => Promise<T>,
+  options: { commit?: boolean } = {},
+): Promise<T> {
+  const tx = await pool.connect();
+  try {
+    await tx.query('begin');
+    await tx.query(`set local role ${role}`);
+    if (tenantId !== null) await tx.query(`select set_config('app.tenant_id', $1, true)`, [tenantId]);
+    const result = await fn(tx);
+    await tx.query(options.commit ? 'commit' : 'rollback');
+    return result;
+  } catch (error) {
+    await tx.query('rollback').catch(() => undefined);
+    throw error;
+  } finally {
+    tx.release();
+  }
+}
+
+/** What happened when a statement ran as a restricted role: how many rows it touched, or the error it raised. */
+export async function outcome(tx: import('../src/index.ts').Tx, sql: string, params: unknown[] = []): Promise<{ rows: number } | { error: string }> {
+  await tx.query('savepoint attempt');
+  try {
+    const result = await tx.query(sql, params);
+    await tx.query('release savepoint attempt');
+    return { rows: result.rowCount ?? 0 };
+  } catch (error) {
+    await tx.query('rollback to savepoint attempt');
+    return { error: (error as Error).message };
+  }
+}
