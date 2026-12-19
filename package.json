@@ -1,0 +1,21 @@
+{
+  "name": "edge-payments",
+  "private": true,
+  "description": "Payment orchestration reference platform: traditional rails, stablecoins, embedded wallets, treasury operations and governed agentic commerce.",
+  "packageManager": "pnpm@10.26.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && pnpm test:tools",
+    "test:tools": "node --test \"tools/**/*.test.ts\"",
+    "check:boundaries": "node tools/boundaries/check.ts .",
+    "check:private": "./scripts/check-private-files.sh"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3"
+  }
+}
