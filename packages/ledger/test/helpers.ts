@@ -1,43 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import pg from 'pg';
 import { USD, EUR, MOCK_WEI, MOCK_USDC, type AssetId } from '@edge-payments/domain';
-import { createAccount, createPool, createTenant, migrate, withTenant, type Account, type Pool } from '../src/index.ts';
+import { createAccount, createTenant, withTenant, type Account, type Pool } from '../src/index.ts';
+import { createScratchDatabase, type ScratchDatabase } from '../src/testing.ts';
 
-const ADMIN_URL = process.env['EDGE_TEST_DATABASE_URL'] ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
+export type TestDb = ScratchDatabase;
 
-export interface TestDb {
-  readonly pool: Pool;
-  readonly name: string;
-  readonly url: string;
-  close(): Promise<void>;
-}
-
-/** A fresh, fully migrated database per test file, so tests never share state. Needs `docker compose up -d --wait`. */
-export async function createTestDb(): Promise<TestDb> {
-  const name = `ledger_test_${randomBytes(6).toString('hex')}`;
-  const admin = new pg.Client({ connectionString: ADMIN_URL });
-  try {
-    await admin.connect();
-  } catch (error) {
-    throw new Error(`Cannot reach the test database at ${ADMIN_URL}. Start it with: docker compose up -d --wait (${(error as Error).message})`);
-  }
-  await admin.query(`create database ${name}`);
-  await admin.end();
-  const url = ADMIN_URL.replace(/\/[^/]*$/, `/${name}`);
-  const pool = createPool(url, 30);
-  await migrate(pool);
-  return {
-    pool,
-    name,
-    url,
-    async close() {
-      await pool.end();
-      const a = new pg.Client({ connectionString: ADMIN_URL });
-      await a.connect();
-      await a.query(`drop database if exists ${name} with (force)`);
-      await a.end();
-    },
-  };
+/** A fresh, fully migrated database per test file, so tests never share state. Needs the local database: pnpm db:up. */
+export function createTestDb(): Promise<TestDb> {
+  return createScratchDatabase('ledger_test');
 }
 
 export { USD, EUR, MOCK_WEI, MOCK_USDC };

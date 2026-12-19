@@ -33,6 +33,19 @@ Option C.
 - Positive: no lost or double payments from crashes; duplicate and out-of-order events are normal, not errors; everything is queryable in SQL.
 - Cost: the worker is real code that needs careful tests; leases and retry classification need tuning.
 
+## Implementation notes (from the first build)
+
+What was built for the outbox, inbox and leg state machine, and where it differs from the sketch above.
+
+- **One fixed idempotency key per leg, reused by every retry.** A "new attempt" for a known-safe retry reuses the same key, because that is exactly what makes a retry safe. The key is derived from the leg id; the adapter maps it to the provider's own scheme and length limits (ADR-009). The outbox row counts how many times it has been *claimed*; that count is separate from the key.
+- **The leg state machine lives in the database.** `leg_transitions` lists the legal moves; a trigger refuses any other, and another trigger writes every change to an append-only `leg_status_log`. A test enumerates all 100 `(from, to)` pairs against a hand-written specification, and a second test pins the database table to the TypeScript copy.
+- **A leg found in `SUBMITTING` at claim time is treated as ambiguous.** It means an earlier attempt began and never recorded a result, so it moves to `UNKNOWN` and is looked up, not resubmitted.
+- **Leases are fenced.** Every claim issues a fresh token. Only the holder of the current token can finish, retry or give up a row, so a worker that was too slow (its lease expired and another worker took over) gets `false`, and its transaction is rolled back rather than acted on. Tested with a worker that outlives its lease.
+- **The worker's work and the row's completion commit together.** Claiming commits first (so the lease is visible). The handler then runs in a transaction scoped to the row's tenant, and the row is finished in that same transaction: if the handler throws, none of its writes survive.
+- **Poison rows are bounded.** After `maxAttempts` claims a row is marked `DEAD` without calling the handler again, and an `onDead` hook runs in the same transaction so related state (for example the leg) can be moved to `EXCEPTION`.
+- **All time is injected.** Lease expiry, backoff and "not before" use a `Clock`, never the database's `now()`, so tests and the mock-mode walkthrough can move time without sleeping. In production, workers on different machines must have reasonably synchronized clocks; a lease much longer than the expected skew keeps this safe.
+- **Out-of-order events: not yet built; the plan differs from the sketch.** Rather than depend on a per-object version number (many providers do not send one), the leg state machine is mostly monotonic (`SUBMITTED` before `PENDING` before `SETTLED`). An event that would move a leg backwards is recorded as stale and ignored, and one that arrives before its leg is known is retried later. This is built with the orchestrator, which is where events are applied.
+
 ## Validating tests
 
 - Crash after a mock provider accepts but before local commit: leg ends `UNKNOWN`, lookup resolves it, the provider received one logical request.

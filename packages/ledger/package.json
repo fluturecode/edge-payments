@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Double-entry ledger with database-enforced invariants (ADR-004). Postgres is the book of record.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
