@@ -39,6 +39,16 @@ Option B.
 - Risk: a policy typo silently weakens isolation, which is why the cross-tenant suite runs on every change to a migration.
 - **Superusers and `BYPASSRLS` roles ignore these walls.** The application must never connect as a superuser or as a role with `BYPASSRLS`; a startup check refuses to run if the connected role has either attribute.
 
+## Implementation notes (from the first build)
+
+- **Objects are owned by `migrator`, not by whoever ran the migration.** With `FORCE`, the owner is restricted by the policies, and so are the `SECURITY DEFINER` posting functions it owns. That keeps the guarantee true inside `post_entry`, not just around it. (A superuser still ignores all of it.)
+- **Roles are `NOLOGIN` groups.** Deployments create login roles that are members of them. A test asserts none of the four can log in, be superuser, or bypass row-level security.
+- **`account_balances` gained a `tenant_id`** so a policy can see which tenant a balance belongs to.
+- **Defense in depth beyond policies:** composite foreign keys mean a line, a balance or a reservation cannot reference another tenant's account even through raw SQL.
+- **Commit-time checks run under row-level security too**, so a raw write must declare its tenant or the balance check sees nothing and fails closed. Real traffic always declares one.
+- **Not yet built:** the worker's cross-tenant policy on `outbox` and `inbox` (decision 4). Those tables arrive with the outbox ticket; the policy ships with them.
+- **The suite was mutation-tested:** removing `FORCE` from one table, loosening a policy's `WITH CHECK`, and granting a role direct `INSERT` on `journal_lines` each made the suite fail.
+
 ## Validating tests
 
 - Every tenant table: role `app_rw` with tenant A cannot see, insert, update or delete tenant B rows.
