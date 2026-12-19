@@ -13,7 +13,8 @@
     "check:boundaries": "node tools/boundaries/check.ts .",
     "check:private": "./scripts/check-private-files.sh",
     "db:up": "docker compose up -d --wait",
-    "db:down": "docker compose down -v"
+    "db:down": "docker compose down -v",
+    "walkthrough": "node tools/walkthrough/run.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
