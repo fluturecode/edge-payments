@@ -1,8 +1,16 @@
 export * from './backoff.ts';
+export * from './chart.ts';
 export * from './clock.ts';
+export * from './config.ts';
 export * from './db.ts';
+export { applyStatus, type Context, type Target } from './effects.ts';
+export { requireAdapter, inboxHandler, outboxHandler, outboxHooks } from './handlers.ts';
 export * from './inbox.ts';
+export * from './intents.ts';
 export * from './legs.ts';
 export { claim, complete, markDead, release, type Claimed, type ClaimOptions, type WorkTable } from './leases.ts';
 export * from './outbox.ts';
+export * from './requests.ts';
+export * from './slice.ts';
+export * from './webhooks.ts';
 export * from './worker.ts';

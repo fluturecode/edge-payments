@@ -13,6 +13,7 @@ import {
   type Pool,
   type Tx,
 } from '../../packages/ledger/src/index.ts';
+import { orchestrationScenarios } from './orchestration.ts';
 
 export interface Runtime {
   readonly pool: Pool;
@@ -400,4 +401,4 @@ const tenantIsolation: Scenario = {
   },
 };
 
-export const scenarios: readonly Scenario[] = [cardTopUp, unbalanced, duplicateWebhook, overdraw, concurrentReserves, tenantIsolation];
+export const scenarios: readonly Scenario[] = [cardTopUp, unbalanced, duplicateWebhook, overdraw, concurrentReserves, tenantIsolation, ...orchestrationScenarios];

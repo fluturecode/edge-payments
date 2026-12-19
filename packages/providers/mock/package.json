@@ -1,0 +1,18 @@
+{
+  "name": "@edge-payments/providers-mock",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A scriptable mock payment provider. Nothing external is called; evidence is always 'mock'. It can time out after accepting, lose a request, or deliver webhooks twice and out of order, on demand.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@edge-payments/domain": "workspace:*",
+    "@edge-payments/provider-contracts": "workspace:*"
+  }
+}

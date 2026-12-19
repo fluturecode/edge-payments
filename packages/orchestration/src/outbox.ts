@@ -1,7 +1,7 @@
 import type { Tx } from '@edge-payments/ledger';
 import { claim, type ClaimOptions } from './leases.ts';
 
-export type OutboxKind = 'leg.submit' | 'leg.lookup';
+export type OutboxKind = 'leg.submit' | 'leg.lookup' | 'leg.release';
 
 export interface OutboxItem {
   readonly table: 'outbox';

@@ -1,17 +1,8 @@
 import { assetKey, makeAmount, parseUnits, type Amount, type AssetId } from '@edge-payments/domain';
 import type { Evidence, Tx } from '@edge-payments/ledger';
 
-export const LEG_KINDS = [
-  'card_collection',
-  'bank_pull',
-  'fx_conversion',
-  'onramp',
-  'chain_transfer',
-  'offramp',
-  'local_payout',
-  'simulated_handoff',
-] as const;
-export type LegKind = (typeof LEG_KINDS)[number];
+export { LEG_KINDS, type LegKind } from '@edge-payments/provider-contracts';
+import type { LegKind } from '@edge-payments/provider-contracts';
 
 export const LEG_STATUSES = ['PLANNED', 'SUBMITTING', 'SUBMITTED', 'PENDING', 'SETTLED', 'FAILED', 'RETURNED', 'CANCELED', 'UNKNOWN', 'EXCEPTION'] as const;
 export type LegStatus = (typeof LEG_STATUSES)[number];

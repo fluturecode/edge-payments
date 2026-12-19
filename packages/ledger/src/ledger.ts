@@ -54,6 +54,16 @@ export async function createAccount(tx: Tx, input: NewAccount, registry: AssetRe
   return { id: rows[0]!.id, tenantId: input.tenantId, code: input.code, asset: input.asset, kind: input.kind, nonNegative, reservedPool };
 }
 
+/** Find an account by its chart-of-accounts code. Returns undefined when the tenant has no such account in that asset. */
+export async function findAccount(tx: Tx, tenantId: string, code: string, asset: AssetId): Promise<Account | undefined> {
+  const { rows } = await tx.query<{ id: string; kind: AccountKind; non_negative: boolean; is_reserved_pool: boolean }>(
+    'select id, kind, non_negative, is_reserved_pool from accounts where tenant_id = $1 and code = $2 and asset_key = $3',
+    [tenantId, code, assetKey(asset)],
+  );
+  const row = rows[0];
+  return row ? { id: row.id, tenantId, code, asset, kind: row.kind, nonNegative: row.non_negative, reservedPool: row.is_reserved_pool } : undefined;
+}
+
 export interface PostEntryInput {
   readonly tenantId: string;
   readonly idempotencyKey: string;

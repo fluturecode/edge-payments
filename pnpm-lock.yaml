@@ -18,6 +18,24 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  apps/worker:
+    dependencies:
+      '@edge-payments/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@edge-payments/ledger':
+        specifier: workspace:*
+        version: link:../../packages/ledger
+      '@edge-payments/orchestration':
+        specifier: workspace:*
+        version: link:../../packages/orchestration
+      '@edge-payments/provider-contracts':
+        specifier: workspace:*
+        version: link:../../packages/provider-contracts
+      '@edge-payments/providers-mock':
+        specifier: workspace:*
+        version: link:../../packages/providers/mock
+
   packages/domain: {}
 
   packages/ledger:
@@ -41,6 +59,24 @@ importers:
       '@edge-payments/ledger':
         specifier: workspace:*
         version: link:../ledger
+      '@edge-payments/provider-contracts':
+        specifier: workspace:*
+        version: link:../provider-contracts
+
+  packages/provider-contracts:
+    dependencies:
+      '@edge-payments/domain':
+        specifier: workspace:*
+        version: link:../domain
+
+  packages/providers/mock:
+    dependencies:
+      '@edge-payments/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@edge-payments/provider-contracts':
+        specifier: workspace:*
+        version: link:../../provider-contracts
 
 packages:
 

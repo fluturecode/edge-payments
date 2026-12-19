@@ -1,0 +1,17 @@
+{
+  "name": "@edge-payments/provider-contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "What every payment provider adapter must look like, so the orchestrator never depends on any one provider (ADR-008). Types and a closed error set; DRAFT v0.1.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@edge-payments/domain": "workspace:*"
+  }
+}

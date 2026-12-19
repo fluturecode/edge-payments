@@ -1,0 +1,21 @@
+{
+  "name": "@edge-payments/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Composition root for the background worker: wires the orchestrator to its provider adapters and the ledger. The vertical-slice tests live here because ADR-001 lets only apps see both orchestration and providers.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@edge-payments/domain": "workspace:*",
+    "@edge-payments/ledger": "workspace:*",
+    "@edge-payments/orchestration": "workspace:*",
+    "@edge-payments/provider-contracts": "workspace:*",
+    "@edge-payments/providers-mock": "workspace:*"
+  }
+}
