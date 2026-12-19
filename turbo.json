@@ -1,9 +1,11 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": ["EDGE_TEST_DATABASE_URL", "CI"],
   "tasks": {
     "typecheck": {},
     "test": {
-      "dependsOn": ["typecheck"]
+      "dependsOn": ["typecheck"],
+      "cache": false
     }
   }
 }
