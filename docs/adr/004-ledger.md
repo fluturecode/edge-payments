@@ -33,6 +33,14 @@ Option B. Specifics:
 - Cost: more SQL and migration discipline; trigger performance is fine at this scale. Single-writer rule for migrations applies.
 - Risk: the reservation agreement constraint is the most intricate piece; it gets its own property tests.
 
+## Implementation notes (from the first build)
+
+- **Constraint checks run as the owner.** Deferred constraint triggers fire at COMMIT in the committing role's context. A restricted role that may only call `post_entry` would be denied reading the lines it just wrote, so the trigger functions and the checks they call are `SECURITY DEFINER` with a fixed `search_path`, and `EXECUTE` is revoked from `PUBLIC` so they cannot be called directly. A failing test found this, not a review.
+- **Silent rounding is closed off.** `'5.5'::numeric(78,0)` rounds to 6, so `post_entry` rejects any units that are not a plain positive base-10 integer string before casting.
+- **Idempotency distinguishes replay from reuse.** Each entry stores a hash of its canonical payload: the same key and payload returns the original entry; the same key with a different payload is an error.
+- **Lock order.** Balance rows are updated in ascending account id order, so opposite-direction postings on the same accounts cannot deadlock (tested with 40 concurrent postings).
+- **Reserved pools.** An account flagged `is_reserved_pool` can only change through `reserve_funds` / `settle_reservation`: a direct posting into it breaks the agreement constraint at commit and is rejected.
+
 ## Known limits (also listed in `docs/security/production-gaps.md`)
 
 - **Hot accounts serialize.** A shared account such as a provider receivable is updated by every payment, and each update takes a row lock, so those payments queue. Fine for a reference app; a production ledger would shard such accounts or batch postings.
