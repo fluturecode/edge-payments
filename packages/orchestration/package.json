@@ -1,0 +1,18 @@
+{
+  "name": "@edge-payments/orchestration",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Payment legs and their state machine, the transactional outbox, the idempotent inbox and the worker that drains them (ADR-003).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@edge-payments/domain": "workspace:*",
+    "@edge-payments/ledger": "workspace:*"
+  }
+}

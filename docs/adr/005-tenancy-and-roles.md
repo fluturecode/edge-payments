@@ -46,7 +46,8 @@ Option B.
 - **`account_balances` gained a `tenant_id`** so a policy can see which tenant a balance belongs to.
 - **Defense in depth beyond policies:** composite foreign keys mean a line, a balance or a reservation cannot reference another tenant's account even through raw SQL.
 - **Commit-time checks run under row-level security too**, so a raw write must declare its tenant or the balance check sees nothing and fails closed. Real traffic always declares one.
-- **Not yet built:** the worker's cross-tenant policy on `outbox` and `inbox` (decision 4). Those tables arrive with the outbox ticket; the policy ships with them.
+- **The worker's cross-tenant claim (decision 4) is built** in migration 003, with three tightenings of the sketch above. The `worker_claim` policies cover `SELECT` and `UPDATE` only (not `INSERT`), so the worker can never create a row for a tenant it has not declared. Column-level grants let it change only lease bookkeeping, so it cannot rewrite a row's tenant, kind or payload. And the unique key on `inbox` includes the tenant, because a unique index ignores row-level security and would otherwise reveal that another tenant had received an event id. Tests: with no tenant declared the worker sees both tenants' `outbox` and `inbox` rows and zero rows of `legs`, `leg_status_log`, `accounts`, `account_balances`, `journal_entries`, `journal_lines` and `reservations`; no other role sees across tenants.
+- **`leg_status_log` has an insert-only policy for `migrator`.** Its rows are written by a `SECURITY DEFINER` trigger that runs as the owner, which `FORCE` restricts like anyone else. The policy lets that one trigger write history for the leg it has just updated, and nothing more.
 - **The suite was mutation-tested:** removing `FORCE` from one table, loosening a policy's `WITH CHECK`, and granting a role direct `INSERT` on `journal_lines` each made the suite fail.
 
 ## Validating tests
