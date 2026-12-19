@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege by default; the one job below asks only for what it needs.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # only to post the walkthrough as a PR comment
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # throwaway CI database, never reachable from outside the job
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      CI: "true"
+      EDGE_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      # Actions are pinned to full commit SHAs, so a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the secret scan reads history
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies (lockfile enforced)
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+      - name: Install gitleaks (pinned version, checksum verified)
+        run: |
+          v=8.30.1
+          curl -fsSL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${v}/gitleaks_${v}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          sudo install -m 755 gitleaks /usr/local/bin/gitleaks
+
+      - name: Secret scan (full history) and private-file guard
+        run: |
+          gitleaks git --redact --no-banner .
+          ./scripts/check-private-files.sh
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Package boundaries
+        run: pnpm check:boundaries
+
+      - name: Tests (real Postgres 16 service container)
+        run: pnpm test
+
+      - name: Money-movement walkthrough
+        run: pnpm walkthrough | tee walkthrough.txt
+
+      - name: Show the walkthrough on the run page
+        if: always()
+        run: |
+          if [ -f walkthrough.txt ]; then
+            { echo '### Money-movement walkthrough'; echo '```text'; head -c 58000 walkthrough.txt; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Post the walkthrough on the pull request
+        # Forks get a read-only token, so only comment on branches of this repository.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          test -f walkthrough.txt || exit 0
+          marker='<!-- edge-payments-walkthrough -->'
+          {
+            echo "$marker"
+            echo '### Money-movement walkthrough'
+            echo 'Ran against a real Postgres 16 container on this commit. Every scenario shows its evidence level; `mock` means the provider is simulated and nothing external is called.'
+            echo
+            echo '```text'
+            head -c 58000 walkthrough.txt
+            echo
+            echo '```'
+          } > comment.md
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@comment.md > /dev/null
+          fi
