@@ -11,7 +11,9 @@
     "test": "turbo run test && pnpm test:tools",
     "test:tools": "node --test \"tools/**/*.test.ts\"",
     "check:boundaries": "node tools/boundaries/check.ts .",
-    "check:private": "./scripts/check-private-files.sh"
+    "check:private": "./scripts/check-private-files.sh",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down -v"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

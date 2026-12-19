@@ -1,0 +1,21 @@
+{
+  "name": "@edge-payments/ledger",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Double-entry ledger with database-enforced invariants (ADR-004). Postgres is the book of record.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@edge-payments/domain": "workspace:*",
+    "pg": "8.15.2"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}
