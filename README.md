@@ -12,7 +12,7 @@ An intelligent payment orchestration platform unifying traditional payment rails
 |---|---|---|
 | Exact money types (no floats) | Built, tested | `mock` |
 | Double-entry ledger in Postgres (balanced entries, append-only, idempotent, non-negative wallets, reservations) | Built, tested against real Postgres in CI | `mock` |
-| Row-level tenant isolation and least-privilege roles | In review | `mock` |
+| Row-level tenant isolation and least-privilege roles (forced RLS, four database roles, cross-tenant tests) | Built, tested against real Postgres in CI | `mock` |
 | Walkthrough runner that explains each money flow step by step | Built | `mock` |
 | Payment orchestrator, outbox, mock provider | Next | n/a |
 | Stripe, Plaid, Zero Hash adapters | Planned, not started | n/a |
@@ -28,7 +28,7 @@ Requires Node 24, Docker and pnpm.
 pnpm install
 pnpm db:up                        # local Postgres 16
 pnpm test                         # includes the ledger tests against real Postgres
-pnpm walkthrough                  # a USD 100 card top-up, plus flows that fail on purpose
+pnpm walkthrough                  # a USD 100 card top-up, tenant isolation, plus flows that fail on purpose
 pnpm walkthrough card-top-up --calls   # also show each function call and what came back
 ```
 

@@ -11,6 +11,7 @@ import {
   type AccountKind,
   type Line,
   type Pool,
+  type Tx,
 } from '../../packages/ledger/src/index.ts';
 
 export interface Runtime {
@@ -303,4 +304,100 @@ const concurrentReserves: Scenario = {
   },
 };
 
-export const scenarios: readonly Scenario[] = [cardTopUp, unbalanced, duplicateWebhook, overdraw, concurrentReserves];
+
+/** Run `fn` inside one transaction as a restricted database role (never a superuser), optionally declaring a tenant. Always rolls back. */
+async function asRestrictedRole<T>(rt: Runtime, role: string, tenantId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const tx = await rt.pool.connect();
+  try {
+    await tx.query('begin');
+    await tx.query(`set local role ${role}`);
+    if (tenantId !== null) await tx.query(`select set_config('app.tenant_id', $1, true)`, [tenantId]);
+    return await fn(tx);
+  } finally {
+    await tx.query('rollback').catch(() => undefined);
+    tx.release();
+  }
+}
+
+const tenantIsolation: Scenario = {
+  name: 'tenant-isolation',
+  title: 'Two customers of the platform, one database: what the app role can and cannot see',
+  evidence: 'mock',
+  evidenceNote: 'direct database calls as the restricted app_rw role, the role the application runs as; no provider involved',
+  async run(rt) {
+    const a = await newTenant(rt, 'walkthrough-tenant-a', WALLET);
+    const b = await newTenant(rt, 'walkthrough-tenant-b', WALLET);
+    await post(rt, a, 'fund-a', 'funding', a.acct['receivable']!, a.acct['available']!, 7000n);
+    await post(rt, b, 'fund-b', 'funding', b.acct['receivable']!, b.acct['available']!, 1234n);
+    say('\nTwo tenants (two businesses using the platform) each have money in the same tables. Tenant A has USD 70.00 and tenant B has USD 12.34.');
+    say('From here on every query runs as the restricted role "app_rw", not as the database owner. The owner and superusers ignore row-level security, so the application never uses them.');
+
+    say('\nStep 1: acting for tenant A, count the ledger lines in the database.');
+    const own = await asRestrictedRole(rt, 'app_rw', a.id, async (tx) => {
+      const { rows } = await tx.query<{ mine: string; others: string }>(
+        'select count(*) filter (where tenant_id = $1)::text mine, count(*) filter (where tenant_id <> $1)::text others from journal_lines',
+        [a.id],
+      );
+      return rows[0]!;
+    });
+    say(`  Lines of tenant A visible: ${own.mine}. Lines of other tenants visible: ${own.others}.`);
+    if (rt.showCalls) {
+      say('    call:      select count(*) ... from journal_lines    (role app_rw, app.tenant_id = tenant A)');
+      say('    purpose:   a row-level security policy adds "and tenant_id = the declared tenant" to every query automatically. Application code cannot forget the filter.');
+    }
+    if (own.others !== '0' || own.mine === '0') throw new Error('tenant isolation walkthrough: unexpected visibility');
+
+    say('\nStep 2: still tenant A, try to read tenant B’s balance directly by its account id.');
+    const peek = await asRestrictedRole(rt, 'app_rw', a.id, (tx) =>
+      tx.query('select balance from account_balances where account_id = $1', [b.acct['available']!.id]),
+    );
+    say(`  Rows returned: ${peek.rowCount}. The row exists, but to tenant A it is as if it does not.`);
+    if (peek.rowCount !== 0) throw new Error('tenant A could read tenant B');
+
+    say('\nStep 3: forget to declare a tenant at all (a bug in some code path).');
+    const blind = await asRestrictedRole(rt, 'app_rw', null, async (tx) => {
+      const { rows } = await tx.query<{ n: string }>('select count(*)::text n from journal_lines');
+      return rows[0]!.n;
+    });
+    say(`  Lines visible: ${blind}. No declared tenant means no rows, not "all rows" (it fails closed).`);
+    if (blind !== '0') throw new Error('rows were visible with no tenant declared');
+
+    say('\nStep 4: as tenant A, try to change a balance directly instead of posting an entry.');
+    const direct = await asRestrictedRole(rt, 'app_rw', a.id, async (tx) => {
+      try {
+        await tx.query('update account_balances set balance = 999999999');
+        return 'it worked';
+      } catch (error) {
+        return (error as Error).message;
+      }
+    });
+    say(`  REFUSED:   The application role has no permission to write balances directly; the only door is the posting function.`);
+    say(`  database:  ${direct}`);
+    if (!/permission denied/.test(direct)) throw new Error('a direct balance update was not refused');
+
+    say('\nStep 5: as tenant A, try to post an entry for tenant B.');
+    const forged = await asRestrictedRole(rt, 'app_rw', a.id, async (tx) => {
+      try {
+        await tx.query(`select * from post_entry($1, 'forged', 'x', 'mock', $2::jsonb)`, [
+          b.id,
+          JSON.stringify([
+            { account_id: b.acct['receivable']!.id, side: 'debit', units: '1' },
+            { account_id: b.acct['available']!.id, side: 'credit', units: '1' },
+          ]),
+        ]);
+        return 'it worked';
+      } catch (error) {
+        return (error as Error).message;
+      }
+    });
+    say(`  REFUSED:   A transaction acts for one tenant only.`);
+    say(`  database:  ${forged}`);
+    if (!/tenant mismatch/.test(forged)) throw new Error('a cross-tenant post was not refused');
+
+    say();
+    await printChecks(rt, a);
+    await printChecks(rt, b);
+  },
+};
+
+export const scenarios: readonly Scenario[] = [cardTopUp, unbalanced, duplicateWebhook, overdraw, concurrentReserves, tenantIsolation];
